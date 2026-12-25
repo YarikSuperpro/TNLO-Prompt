@@ -20,11 +20,3 @@ Prepared with OpenAI Codex assistance from my engineering instructions and itera
 
 **Copyright 2026 Yarik_superpro**  
 **Apache License 2.0**
-
----
-
-Suggested repository description:
-
-> A TNLØ installer prompt that writes concrete,managed Roblox/Luau coding rules into AGENTS.md.
-
-Suggested topics:`luau`,`roblox`,`agents-md`,`aot`,`data-oriented-design`,`prompt-engineering`.
