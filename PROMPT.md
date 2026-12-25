@@ -23,6 +23,10 @@ Read these sources before preparing the managed block.Read the posts and relevan
 | [PrePack implementation](https://raw.githubusercontent.com/YarikSuperpro/PrePack/refs/heads/main/PrePack.luau) | Confirm behavior not described by types,especially source persistence,Load/Merge,Compile,and Emit. |
 | [Hierarchy Saver resource](https://devforum.roblox.com/t/free-hierarchy-saver-instance-to-code-convertercompiler/3868833) | Instance-hierarchy export to Luau for compiling UI during authoring.Use plain instance-construction output and retain direct references. |
 | [Hierarchy Saver installation](https://create.roblox.com/store/asset/122426584119143/Hierarchy-Saver) | Optional authoring converter for existing UI hierarchies,not a runtime dependency. |
+| [Roblox native code generation](https://create.roblox.com/docs/luau/native-code-gen) | --!native versus @native,current target support,profiling,fallbacks,startup cost,and native-code memory/budget. |
+| [Luau performance](https://luau.org/performance/) and [function attributes](https://luau.org/attributes/) | Compiler inlining/unrolling heuristics and selective native compilation. |
+| [Luau types](https://luau.org/types/) and [standard library](https://luau.org/library/) | Static analysis versus runtime values and buffer contracts. |
+| [Roblox buffer API](https://create.roblox.com/docs/reference/engine/libraries/buffer) | Offsets,widths,bounds,and the actual API contract.Do not invent alignment requirements. |
 | [Include installation](https://create.roblox.com/store/asset/132458406454669/Include) | Required authoring plugin:Include 1.5 or newer. |
 | [PrePack installation](https://create.roblox.com/store/asset/121886166097883/PrePack) | Required authoring plugin:PrePack with the documented public API. |
 
@@ -138,14 +142,25 @@ BEGIN EXACT CONTENT TO INSTALL
 - Preserve existing compact native payload types when they fit the protocol.Do not add allocating wrappers merely to appear packed.
 - Keep Lua arrays one-based and buffer byte offsets zero-based.Use nonzero IDs directly as array indices where that is the project's contract.Do not add arbitrary +1/-1 ID translators or silently change an existing ID space.
 - Follow the supplied opcode ordering and duplicate-field semantics.Do not add decoded-definition caches where direct execution is required.
+- Make field widths,byte offsets,and record strides explicit.Distinguish byte packing from CPU word alignment.Verify the actual buffer API and target code generation;do not add alignment guards or padding based on an assumed multiple-of-width requirement.Compare packed/aligned alternatives only when the schema is free to change,and account for memory/network cost.Preserve existing ABI bytes.
+
+## TNLØ — Native compilation and register pressure
+
+- Evaluate native compilation for measured compute hotspots,including numeric,vector,table,and buffer work.It is not limited to buffer-heavy code,and it is not automatically beneficial for every function.
+- Compare equivalent -O2 bytecode and native variants with the same inputs,validation,and results on the intended supported target.Confirm native execution with compiler/profiler evidence.Inspect native IR/assembly where available;bytecode or instruction counts alone do not establish a runtime improvement.
+- Enable --!native when measurements justify script-wide native compilation.Use @native for individual profitable functions when only part of a script benefits.Keep bytecode execution when results regress,are inconclusive,or added compilation/code-memory costs outweigh the gain.Without suitable measurements,leave annotation pending and report that limit rather than inventing a speedup.
+- Include startup/compilation cost,native code size/memory,and the available native-code budget in the decision.Verify current server/client/platform support and preserve correct bytecode fallback behavior.A request for native compilation is not proof that it executed natively.
+- In generated or manually inlined/unrolled code,watch simultaneously live temporaries and register pressure.Excess live values can cause spills/reloads;inspect actual code generation when available.Do not confuse VM registers with hardware registers or impose an architecture-independent local-variable limit.Shorten overlapping live ranges and retain loops/call boundaries when that produces better measured code;do not expand everything on principle.
 
 ## TNLØ — Input boundaries and resources
 
-- This validation policy applies to ALL code,not only libraries.Do not add defensive runtime input-validation safeguards,validation wrappers,or speculative type/nil/range checks to internal operations.Trusted functions rely on their typed contracts.
-- Prefer static types,Include macro linters,and authoring/build-time diagnostics for developer-authored inputs.Keep validation out of deployed code when it can be resolved before runtime.
-- Validate untrusted user input only where it is first received,and only as required by a concrete input/authorization contract.Do not repeat that validation downstream.
-- Do not put defensive checks into a function because some callers might supply unsafe input.Validate before calling its trusted implementation,or specialize the receiving entry point separately from the trusted operation.Do not combine trusted and untrusted paths behind a generic defensive function.
-- Do not use assert.When an actual input boundary requires explicit rejection,use an if statement and error or the protocol's existing rejection behavior at that boundary.Keep validation out of trusted function calls.
+- Remove redundant SCRIPT-LEVEL RUNTIME INPUT CHECKS,not static type checking.Keep --!strict,type annotations,strict analysis,Include macro linters,and build-time diagnostics.A runtime check executes during program operation;static analysis/linting is not that runtime tax.
+- Do not emit assert(type(Name)=="string","Not a string") inside a trusted function(Name:string) merely to repeat an input contract already established by its callers or an earlier boundary.Do not add repeated type/typeof,nil,range,or buffer-length checks to that trusted path without a concrete unmet requirement.
+- Luau annotations/casts do not validate arbitrary runtime input or establish numeric ranges,finite values,buffer sizes,or access rights.By themselves they do not justify deleting required runtime checks at a real input boundary.
+- Validate untrusted input where it is actually received.A public export,callback,or untyped caller may itself be that boundary;do not assume a separate validator exists.Keep necessary runtime type,value/range,length/bounds,and authorization checks there,then pass validated values to the trusted operation.Document a trusted-caller contract when an export intentionally requires prevalidated inputs.
+- When trusted and untrusted paths share an operation,validate in the receiving entry point or a separate checked adapter before entering the trusted implementation.Do not revalidate every internal call,and do not expose a trusted fast path to untrusted values by simply deleting its checks.
+- Remove or hoist a runtime check only when the same invariant is already established and remains valid.Preserve algorithmic branches,clamping,loop bounds,capacity/lifecycle handling,and required engine/native guards;these are not redundant input validation merely because they contain comparisons.Never change accepted inputs or required failure behavior to claim an optimization.
+- Do not use assert in generated code.When boundary rejection is required,use an explicit if statement and error or the protocol's existing rejection behavior.The prohibited assert above is an example to avoid,not a request to generate one.
 - By default,freeze finished EditableImage output to static Content and destroy the temporary image.This is a default,not an unconditional rule:follow a user-specified resource workflow,and retain a live image when ongoing automatic updates require it,such as procedural waves.Release it when those updates end.
 - Verify third-party conversion and redistribution rights before embedding data.Preserve the exact source license,copyright,provenance,and modification notices.
 
@@ -159,7 +174,7 @@ BEGIN EXACT CONTENT TO INSTALL
 ## TNLØ — Verification and Studio edits
 
 - Verify current engine/API behavior against official Roblox/Luau documentation.
-- Compile Luau at -O2 and run strict type analysis.Use bytecode inspection and focused benchmarks to substantiate optimization claims.Do not claim tests ran when tooling was unavailable.
+- Compile Luau at -O2 and run strict type analysis.Compare native code generation and runtime measurements when evaluating --!native/@native.Inspect bytecode and native spill traffic where available.Use equivalent workloads and report the target,settings,repeated timings,and material startup/memory tradeoffs.Do not claim tests ran when tooling was unavailable.
 - Test the actual caller and relevant engine behavior;report material testing limits.
 - Always read Studio script text through ScriptEditorService:GetEditorSource.Apply edits through ScriptEditorService:UpdateSourceAsync.Read back with GetEditorSource and compare against intended text,normalizing line endings,after saving and relevant play/stop cycles.Do not read or write the script's .Source property.
 - Source edits do not invalidate existing require results in the same VM.When changing an indexed API,verify the Command Bar caller as well as fresh-server tests.If its cache is stale,deliberately refresh the ModuleScript instance at the same name/path using verified saved/editor source.Do not add compatibility wrappers to hide a cached implementation.
