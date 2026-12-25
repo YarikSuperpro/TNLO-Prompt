@@ -8,7 +8,9 @@ The managed block covers procedural/data-oriented architecture,SoA state,functio
 
 UI is generated as direct construction code,with variables retaining instance references instead of hierarchy lookups or assigned names.Starter containers are avoided.Hierarchy Saver can compile authored hierarchies as an optional editor/build step.Studio script reads use GetEditorSource and edits use UpdateSourceAsync.
 
-Input validation belongs at the point where untrusted user input arrives,not inside trusted functions.Static types,macro linters,and build-time diagnostics handle authored inputs.The rule applies throughout the codebase rather than to one library or rendering task.
+The runtime-check rule targets redundant script-level input validation.Static type checking,macro linters,and build-time diagnostics remain in use.Required runtime type,range,length/bounds,and authorization checks stay at real input boundaries;an exported function can itself be that boundary.Validated internal paths avoid repeating the same checks.
+
+Native compilation is selected through equivalent bytecode/native measurements.Use --!native for justified script-wide gains or @native for individual profitable functions,and keep bytecode when the tradeoff is worse or unproven.The rules cover register pressure,spills,and buffer layout/alignment without universal unrolling or padding prescriptions.
 
 Existing project instructions stay outside the block.Re-running the prompt replaces its managed region without appending duplicates.The only repository file edited is AGENTS.md.With the plugins available,it also adds or refreshes only the external PrePackAPI header in Include,preserving other library entries and settings.It does not rewrite gameplay code,replace PrePack emitters,or change the repository's license.
 
@@ -19,3 +21,10 @@ Prepared with OpenAI Codex assistance from my engineering instructions and itera
 **Copyright 2026 Yarik_superpro**  
 **Apache License 2.0**
 
+---
+
+Suggested repository description:
+
+> A TNLØ installer prompt that writes concrete,managed Roblox/Luau coding rules into AGENTS.md.
+
+Suggested topics:`luau`,`roblox`,`agents-md`,`aot`,`data-oriented-design`,`prompt-engineering`.
